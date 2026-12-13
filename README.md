@@ -3,7 +3,7 @@
 日本語のDiscord VC音声アシスタント試作版です。OpenAI / Google Cloud / VOICEVOXのAPIには接続しません。
 
 ## 構成
-- discord.js v14 + @discordjs/voice: Discord接続と音声受信
+- discord.js v14 + @discordjs/voice: Discord接続と音声受信（Opusはopusscriptで処理し、ネイティブビルド依存を回避）
 - Vosk `vosk-model-small-ja-0.22`: オフライン日本語音声認識
 - Piper `ja_JP-hi_fi_captain-medium`: ローカル日本語音声合成
 - FFmpeg: Discordの48kHz stereo PCMをVosk用16kHz mono PCMに変換
