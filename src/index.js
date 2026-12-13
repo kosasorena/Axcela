@@ -71,13 +71,62 @@ function localReply(query) {
   return "その質問にはまだ対応していません。現在はローカル定型応答モードです。";
 }
 
-function findWakeWord(transcript) {
-  const normalized = transcript.replace(/[、。,.!！?？\s]/g, "");
-  for (const word of ["アクセラ", "あくせら", "Axcela", "axcela"]) {
-    const at = normalized.toLowerCase().indexOf(word.toLowerCase());
-    if (at !== -1) return normalized.slice(at + word.length);
+function normalizeWakeText(value) {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[、。,.!！?？\s・]/g, "")
+    // Convert katakana to hiragana so アクセラ and あくせら compare equally.
+    .replace(/[\u30a1-\u30f6]/g, ch =>
+      String.fromCharCode(ch.charCodeAt(0) - 0x60)
+    );
+}
+
+function levenshtein(a, b) {
+  const row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    let diagonal = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const above = row[j];
+      row[j] = Math.min(
+        row[j] + 1,
+        row[j - 1] + 1,
+        diagonal + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+      diagonal = above;
+    }
   }
-  return null;
+  return row[b.length];
+}
+
+function findWakeWord(transcript) {
+  const normalized = normalizeWakeText(transcript);
+  const wake = "あくせら";
+
+  // Common elongated-vowel variants are accepted as exact aliases.
+  const aliases = ["あくせら", "あくせーら", "あくせらー"];
+  for (const alias of aliases) {
+    const at = normalized.indexOf(alias);
+    if (at !== -1) return normalized.slice(at + alias.length);
+  }
+
+  // Allow one insertion/deletion/substitution in the four-mora wake word.
+  // Sliding windows are limited to 3-5 characters to reduce false positives.
+  let best = null;
+  for (let start = 0; start < normalized.length; start++) {
+    for (let size = 3; size <= 5; size++) {
+      const candidate = normalized.slice(start, start + size);
+      if (candidate.length !== size) continue;
+      const distance = levenshtein(candidate, wake);
+      if (distance <= 1 && (!best || distance < best.distance ||
+          (distance === best.distance && start < best.start))) {
+        best = { distance, start, end: start + size };
+      }
+    }
+  }
+
+  return best ? normalized.slice(best.end) : null;
 }
 
 async function pcm48StereoTo16Mono(pcm) {
