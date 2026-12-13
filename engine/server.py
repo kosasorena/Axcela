@@ -66,13 +66,12 @@ class Handler(BaseHTTPRequestHandler):
                 with tempfile.TemporaryDirectory() as temp_dir:
                     output = str(Path(temp_dir) / "speech.wav")
                     command = [
-                        "python", "-m", "piper_tts",
-                        "-m", PIPER_MODEL,
-                        "-s", PIPER_SPEAKER,
-                        "-f", output,
-                        "--", text
+                        "piper",
+                        "--model", PIPER_MODEL,
+                        "--output_file", output,
+                        "--speaker", PIPER_SPEAKER,
                     ]
-                    run = subprocess.run(command, capture_output=True, text=True, timeout=45)
+                    run = subprocess.run(command, input=text, capture_output=True, text=True, timeout=45)
                     if run.returncode != 0 or not Path(output).exists():
                         print("Piper stderr: " + run.stderr[-2000:], flush=True)
                         return self._json(500, {"error": "speech synthesis failed"})
